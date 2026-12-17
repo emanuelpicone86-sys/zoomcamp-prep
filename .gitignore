@@ -1,2 +1,5 @@
 .venv/
 postgres_docker/ny_taxi_postgres_data/
+
+*.csv
+*.csv.gz
