@@ -19,3 +19,10 @@ services:
       - "8080:80"
     depends_on:
       - pgdatabase
+  ingesta-zonas:
+    build: .
+    image: ingesta-zonas:v1
+    environment:
+      - DB_HOST=pgdatabase
+    depends_on:
+      - pgdatabase
