@@ -1,0 +1,31 @@
+- name: Configurar servidor remoto por SSH
+  hosts: remotos
+  become: true
+
+  tasks:
+    - name: Verificar conectividad
+      ansible.builtin.ping:
+
+    - name: Crear carpeta de la app en el servidor remoto
+      ansible.builtin.file:
+        path: /home/emanuel/app_config
+        state: directory
+        owner: emanuel
+        group: emanuel
+        mode: "0755"
+
+    - name: Crear archivo de estado en el servidor remoto
+      ansible.builtin.copy:
+        dest: /home/emanuel/app_config/server.txt
+        content: |
+          Configurado remotamente con Ansible por SSH
+          Host: {{ inventory_hostname }}
+          Usuario: {{ ansible_facts['user_id'] }}
+        owner: emanuel
+        group: emanuel
+        mode: "0644"
+
+    - name: Instalar curl en el servidor remoto
+      ansible.builtin.package:
+        name: curl
+        state: present
