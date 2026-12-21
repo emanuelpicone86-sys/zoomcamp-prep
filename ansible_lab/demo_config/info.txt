@@ -1,0 +1,2 @@
+Configurado automaticamente con Ansible
+Host: localhost
