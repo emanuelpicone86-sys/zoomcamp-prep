@@ -6,4 +6,4 @@ postgres_docker/ny_taxi_postgres_data/
 .env
 **/.terraform/*
 *.tfstate
-*.tfstate.*
+*.tfstate.**.parquet
