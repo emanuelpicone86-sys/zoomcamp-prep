@@ -47,7 +47,7 @@ services:
       - DB_USER=${POSTGRES_USER}
       - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_NAME=${POSTGRES_DB}
-      - ARCHIVO_CSV=yellow_tripdata_2021-01.csv.gz
+      - ARCHIVO_PARQUET=yellow_tripdata_2021-01.parquet
     depends_on:
       - pgdatabase
     networks:
@@ -55,5 +55,5 @@ services:
 
 networks:
   taxi-net:
+
     driver: bridge
-    
