@@ -37,6 +37,23 @@ services:
     networks:
       - taxi-net
 
+  ingesta-taxis:
+    build:
+      context: .
+      dockerfile: Dockerfile.taxis
+    image: ingesta-taxis:v1
+    environment:
+      - DB_HOST=pgdatabase
+      - DB_USER=${POSTGRES_USER}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_NAME=${POSTGRES_DB}
+      - ARCHIVO_CSV=yellow_tripdata_2021-01.csv.gz
+    depends_on:
+      - pgdatabase
+    networks:
+      - taxi-net
+
 networks:
   taxi-net:
     driver: bridge
+    
