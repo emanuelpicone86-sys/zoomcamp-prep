@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: stg_zones
+    columns:
+      - name: location_id
+        tests:
+          - not_null
+          - unique
+  - name: stg_yellow_taxis
+    columns:
+      - name: pickup_location_id
+        tests:
+          - not_null
+      - name: dropoff_location_id
+        tests:
+          - not_null

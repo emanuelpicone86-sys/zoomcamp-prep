@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: raw_ny_taxi
+    database: ny_taxi
+    schema: public
+    tables:
+      - name: yellow_taxi_data
+      - name: taxi_zones
