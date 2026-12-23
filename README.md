@@ -1,27 +1,40 @@
-# Zoomcamp Prep — Pipeline de Datos con Docker, PostgreSQL, Parquet y Prefect
+# zoomcamp-prep
 
-Repositorio de práctica para el **Data Engineering Zoomcamp**, con infraestructura local reproducible usando **Docker Compose**, **PostgreSQL**, **PyArrow/Parquet**, **Prefect**, **SQL**, **Terraform** y **Ansible**.
+Pipeline de ingeniería de datos end-to-end construido como preparación para el Data Engineering Zoomcamp.
 
-## Estructura del proyecto
-* `postgres_docker/`: Docker Compose (`pgdatabase`, `pgadmin`, `ingesta-zonas` e `ingesta-taxis`), Dockerfiles y scripts de ingesta y conversión a Parquet.
-* `orchestration_lab/`: Orquestación del flujo de ingesta (`flujo_taxis.py`) usando **Prefect** con tareas, reintentos y `cache_policy=NO_CACHE`.
-* `sql_lab/`: Consultas analíticas (`queries.sql`).
-* `terraform_lab/` y `cloud_lab/`: Prácticas de infraestructura como código (IaC).
-* `ansible_lab/`: Automatización de configuración con playbooks e inventarios.
+## Arquitectura
 
-## Benchmark: CSV.gz vs. Parquet
-Prueba de lectura local sobre `yellow_tripdata_2021-01` (**1.369.765 filas**):
+```text
+Parquet (yellow_tripdata_2021-01)
+   │
+   ▼
+Prefect (orchestration_lab/flujo_taxis.py)
+   ├── 1. Lectura del Parquet con PyArrow
+   ├── 2. Carga por lotes en PostgreSQL (TRUNCATE + append para no romper vistas)
+   ├── 3. dbt run (staging + marts)
+   └── 4. dbt test (validación de calidad de datos)
+```
 
-| Formato | Tamaño en disco | Tiempo de lectura |
-| :--- | :---: | :---: |
-| `.csv.gz` | 23.87 MB | 1.17 s |
-| `.parquet` (Snappy) | 27.06 MB | **0.08 s** (~15x más rápido) |
+## Estructura principal
 
-* Ingesta completa por lotes (250.000 filas por lote) en Docker: **45.63 s**.
-* Ingesta completa orquestada con Prefect (`orchestration_lab/flujo_taxis.py`): **43.31 s**.
+- `postgres_docker/`: `docker-compose.yaml` con PostgreSQL (`ny_taxi`), pgAdmin y scripts de ingesta.
+- `dbt_lab/ny_taxi_dbt/`: proyecto dbt con `sources.yml`, modelos de staging (`stg_yellow_taxis`, `stg_zones`), mart (`dm_rutas_por_borough`) y tests (`schema.yml`).
+- `orchestration_lab/`: flujo de Prefect (`flujo_taxis.py`) que encadena ingesta, transformación y tests.
+- `sql_lab/`, `terraform_lab/`, `ansible_lab/`, `cloud_lab/`: laboratorios de SQL e infraestructura.
 
-## Configuración y ejecución
+## Cómo ejecutarlo
 
-1. Instalar dependencias en el entorno virtual:
+1. Levantar PostgreSQL:
    ```bash
-   pip install -r requirements.txt
+   docker compose -f postgres_docker/docker-compose.yaml up -d pgdatabase
+   ```
+
+2. Correr el pipeline completo (ingesta + dbt run + dbt test):
+   ```bash
+   python orchestration_lab/flujo_taxis.py
+   ```
+
+3. Apagar los contenedores al finalizar:
+   ```bash
+   docker compose -f postgres_docker/docker-compose.yaml stop
+   ```
