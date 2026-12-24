@@ -11,7 +11,13 @@ services:
       - "5432:5432"
     networks:
       - taxi-net
-
+  s3mock:
+    image: adobe/s3mock:latest
+    container_name: zoomcamp-s3mock
+    ports:
+      - "9090:9090"   # API compatible con S3 (HTTP)
+    environment:
+      - initialBuckets=zoomcamp-taxis
   pgadmin:
     image: dpage/pgadmin4
     environment:
