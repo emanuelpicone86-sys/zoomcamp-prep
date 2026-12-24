@@ -35,6 +35,30 @@ Prefect (orchestration_lab/flujo_taxis.py)
    ```
 
 3. Apagar los contenedores al finalizar:
-   ```bash
-   docker compose -f postgres_docker/docker-compose.yaml stop
-   ```
+```bash
+docker compose -f postgres_docker/docker-compose.yaml stop
+```
+
+## Local End-to-End Pipeline (S3Mock + Prefect + PostgreSQL + dbt)
+
+Pipeline de datos local sin costos de nube que simula un flujo productivo completo:
+
+1. **Data Lake local (`adobe/s3mock`)**: almacena `raw/yellow_tripdata_2021-01.parquet` en el bucket `zoomcamp-taxis` (`[http://127.0.0.1:9090](http://127.0.0.1:9090)`).
+2. **Orquestación (Prefect)**: `orchestration_lab/flujo_taxis.py` (`Pipeline Taxis NY (S3 a PostgreSQL y dbt)`) ejecuta 4 tareas:
+   - Descarga del Parquet desde `s3mock` con `boto3`.
+   - Lectura en lotes con `PyArrow`.
+   - Carga en PostgreSQL (`ny_taxi`, tabla `yellow_taxi_data`, 1.369.765 filas).
+   - Ejecución de `dbt run` y `dbt test` sobre `dbt_lab/ny_taxi_dbt`.
+3. **Transformación (dbt)**: modelos y tests sobre las tablas cargadas en PostgreSQL.
+
+### Ejecución rápida
+```bash
+# Terminal 1: levantar servidor Prefect
+prefect server start
+
+# Terminal 2: registrar y servir el flujo
+export PREFECT_API_URL=http://127.0.0.1:4200/api
+python orchestration_lab/flujo_taxis.py
+```
+
+Luego disparar el deployment **`pipeline-taxis-diario`** desde `[http://127.0.0.1:4200](http://127.0.0.1:4200)`.

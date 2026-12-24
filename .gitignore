@@ -7,3 +7,9 @@ postgres_docker/ny_taxi_postgres_data/
 **/.terraform/*
 *.tfstate
 *.tfstate.**.parquet
+
+# Local IDE, logs, data & Terraform backups
+.vscode/
+dbt_lab/logs/
+postgres_docker/*.parquet
+terraform_lab/*.tfstate.backup
