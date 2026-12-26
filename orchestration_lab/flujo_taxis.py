@@ -1,22 +1,21 @@
 import os
 import subprocess
-import time
 import boto3
-import pyarrow.parquet as pq
 from botocore.config import Config
-from prefect import flow, get_run_logger, task
-from prefect.cache_policies import NO_CACHE
-from sqlalchemy import create_engine, inspect, text
+import pyarrow.parquet as pq
+import pandas as pd
+from sqlalchemy import create_engine, text
+from prefect import flow, task, get_run_logger
 
 
-@task(name="Descargar Parquet desde S3 (s3mock)", retries=3, retry_delay_seconds=5, cache_policy=NO_CACHE)
+@task(name="Descargar Parquet desde S3Mock")
 def descargar_desde_s3(bucket: str, key: str, destino_local: str) -> str:
     logger = get_run_logger()
     s3 = boto3.client(
         "s3",
-        endpoint_url="http://127.0.0.1:9090",
-        aws_access_key_id="test",
-        aws_secret_access_key="test",
+        endpoint_url=os.getenv("S3_ENDPOINT_URL", "http://127.0.0.1:9090"),
+        aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", "test"),
+        aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", "test"),
         region_name="us-east-1",
         config=Config(
             request_checksum_calculation="when_required",
@@ -28,53 +27,41 @@ def descargar_desde_s3(bucket: str, key: str, destino_local: str) -> str:
     return destino_local
 
 
-@task(name="Leer archivo Parquet", retries=2, retry_delay_seconds=5, cache_policy=NO_CACHE)
+@task(name="Leer archivo Parquet")
 def leer_parquet(ruta_parquet: str):
     logger = get_run_logger()
-    logger.info(f"Abriendo Parquet: {ruta_parquet}")
+    logger.info(f"Leyendo archivo Parquet: {ruta_parquet}")
     return pq.ParquetFile(ruta_parquet)
 
 
-@task(name="Insertar lotes en PostgreSQL", retries=3, retry_delay_seconds=10, cache_policy=NO_CACHE)
-def cargar_a_postgres(parquet_file, nombre_tabla: str, db_url: str, batch_size: int = 250000):
+@task(name="Insertar lotes en PostgreSQL")
+def cargar_a_postgres(parquet_file, table_name: str, db_url: str):
     logger = get_run_logger()
     engine = create_engine(db_url)
 
-    t_inicio = time.time()
-    primero = True
+    with engine.begin() as conn:
+        conn.execute(text(f"DROP TABLE IF EXISTS {table_name} CASCADE"))
+
     total_filas = 0
-    tabla_existe = inspect(engine).has_table(nombre_tabla)
-
-    for batch in parquet_file.iter_batches(batch_size=batch_size):
-        t0 = time.time()
+    for i, batch in enumerate(parquet_file.iter_batches(batch_size=100_000)):
         df = batch.to_pandas()
-        if primero:
-            if tabla_existe:
-                with engine.begin() as conn:
-                    conn.execute(text(f'TRUNCATE TABLE "{nombre_tabla}"'))
-                logger.info(f"Tabla '{nombre_tabla}' vaciada con TRUNCATE (sin romper vistas de dbt)")
-            else:
-                df.head(0).to_sql(name=nombre_tabla, con=engine, if_exists="replace", index=False)
-            primero = False
-        df.to_sql(name=nombre_tabla, con=engine, if_exists="append", index=False)
+        if i == 0:
+            df.head(0).to_sql(name=table_name, con=engine, if_exists="replace", index=False)
+        df.to_sql(name=table_name, con=engine, if_exists="append", index=False)
         total_filas += len(df)
-        logger.info(f"Lote insertado ({len(df)} filas) en {time.time() - t0:.2f} s | Acumulado: {total_filas}")
+        logger.info(f"Lote {i + 1} insertado ({total_filas:,} filas acumuladas)")
 
-    logger.info(f"Ingesta completa: {total_filas} filas en {time.time() - t_inicio:.2f} s")
-    return total_filas
+    logger.info(f"Carga completa en {table_name}: {total_filas:,} filas")
 
 
-@task(name="Ejecutar transformaciones y tests en dbt", cache_policy=NO_CACHE)
+@task(name="Ejecutar transformaciones y tests en dbt")
 def ejecutar_dbt():
     logger = get_run_logger()
+    dbt_dir = os.path.join(os.getcwd(), "dbt_lab", "ny_taxi_dbt")
+
     for comando in [["dbt", "run"], ["dbt", "test"]]:
         logger.info(f"Ejecutando: {' '.join(comando)}")
-        resultado = subprocess.run(
-            comando,
-            cwd="dbt_lab/ny_taxi_dbt",
-            capture_output=True,
-            text=True,
-        )
+        resultado = subprocess.run(comando, cwd=dbt_dir, capture_output=True, text=True)
         if resultado.returncode != 0:
             logger.error(resultado.stdout)
             logger.error(resultado.stderr)
@@ -83,7 +70,15 @@ def ejecutar_dbt():
 
 
 @flow(name="Pipeline Taxis NY (S3 a PostgreSQL y dbt)")
-def flujo_ingesta_taxis():
+def flujo_ingesta_taxis(anio: int = 2021, mes: int = 1):
+    logger = get_run_logger()
+    mes_str = f"{mes:02d}"
+    nombre_archivo = f"yellow_tripdata_{anio}-{mes_str}.parquet"
+    s3_key = f"raw/{nombre_archivo}"
+    destino_local = f"/tmp/{nombre_archivo}"
+
+    logger.info(f"Iniciando ingesta parametrizada para {anio}-{mes_str} ({s3_key})")
+
     db_user = os.getenv("POSTGRES_USER", "root")
     db_password = os.getenv("POSTGRES_PASSWORD", "root")
     db_host = os.getenv("DB_HOST", "localhost")
@@ -94,8 +89,8 @@ def flujo_ingesta_taxis():
 
     ruta_parquet = descargar_desde_s3(
         bucket="zoomcamp-taxis",
-        key="raw/yellow_tripdata_2021-01.parquet",
-        destino_local="/tmp/yellow_tripdata_2021-01.parquet",
+        key=s3_key,
+        destino_local=destino_local,
     )
 
     parquet_file = leer_parquet(ruta_parquet)
@@ -106,5 +101,5 @@ def flujo_ingesta_taxis():
 if __name__ == "__main__":
     flujo_ingesta_taxis.serve(
         name="pipeline-taxis-diario",
-        cron="0 6 * * *",  # Todos los días a las 06:00 AM
+        cron="0 6 * * *",
     )
