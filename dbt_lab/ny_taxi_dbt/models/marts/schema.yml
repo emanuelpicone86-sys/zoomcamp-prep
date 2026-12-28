@@ -24,3 +24,31 @@ models:
         description: "Propina promedio por viaje en esa fecha y borough"
         tests:
           - not_null
+
+  - name: dm_rutas_por_borough
+    description: "Métricas agregadas por ruta (borough origen, zona origen y zona destino)."
+    columns:
+      - name: borough_origen
+        description: "Borough de donde salió el taxi"
+        tests:
+          - not_null
+      - name: zona_origen
+        description: "Zona de partida del viaje"
+        tests:
+          - not_null
+      - name: zona_destino
+        description: "Zona de llegada del viaje"
+        tests:
+          - not_null
+      - name: total_viajes
+        description: "Cantidad total de viajes en esa ruta"
+        tests:
+          - not_null
+      - name: ticket_promedio
+        description: "Monto total promedio por viaje en esa ruta"
+        tests:
+          - not_null
+      - name: propina_promedio
+        description: "Propina promedio por viaje en esa ruta"
+        tests:
+          - not_null
