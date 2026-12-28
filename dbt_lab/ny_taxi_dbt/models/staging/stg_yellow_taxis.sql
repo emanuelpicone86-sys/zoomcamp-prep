@@ -8,6 +8,7 @@ select
     trip_distance,
     "PULocationID" as pickup_location_id,
     "DOLocationID" as dropoff_location_id,
+    tip_amount,
     total_amount
 from {{ source('raw_ny_taxi', 'yellow_taxi_data') }}
 where "PULocationID" is not null
