@@ -8,13 +8,13 @@
 
     - name: Crear carpeta de prueba si no existe
       ansible.builtin.file:
-        path: "{{ ansible_env.HOME }}/proyectos/zoomcamp-prep/ansible_lab/demo_config"
+        path: "{{ ansible_facts['env']['HOME'] }}/proyectos/zoomcamp-prep/ansible_lab/demo_config"
         state: directory
         mode: "0755"
 
     - name: Crear archivo de configuracion de ejemplo
       ansible.builtin.copy:
-        dest: "{{ ansible_env.HOME }}/proyectos/zoomcamp-prep/ansible_lab/demo_config/info.txt"
+        dest: "{{ ansible_facts['env']['HOME'] }}/proyectos/zoomcamp-prep/ansible_lab/demo_config/info.txt"
         content: |
           Configurado automaticamente con Ansible
           Host: {{ inventory_hostname }}
