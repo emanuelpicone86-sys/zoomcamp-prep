@@ -34,24 +34,39 @@ def leer_parquet(ruta_parquet: str):
     return pq.ParquetFile(ruta_parquet)
 
 
-@task(name="Insertar lotes en PostgreSQL")
-def cargar_a_postgres(parquet_file, table_name: str, db_url: str):
+@task(name="Insertar lotes en PostgreSQL (incremental)")
+def cargar_a_postgres(parquet_file, table_name: str, db_url: str, anio: int, mes: int):
     logger = get_run_logger()
     engine = create_engine(db_url)
 
+    # Si la tabla ya existe, borra solo los datos del mes que vamos a recargar
     with engine.begin() as conn:
-        conn.execute(text(f"DROP TABLE IF EXISTS {table_name} CASCADE"))
+        existe = conn.execute(
+            text(
+                "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_name = :t)"
+            ),
+            {"t": table_name},
+        ).scalar()
+
+        if existe:
+            logger.info(f"Limpiando registros previos de {anio}-{mes:02d} en {table_name}")
+            conn.execute(
+                text(f"""
+                    DELETE FROM {table_name}
+                    WHERE EXTRACT(YEAR FROM tpep_pickup_datetime::timestamp) = :anio
+                      AND EXTRACT(MONTH FROM tpep_pickup_datetime::timestamp) = :mes
+                """),
+                {"anio": anio, "mes": mes},
+            )
 
     total_filas = 0
     for i, batch in enumerate(parquet_file.iter_batches(batch_size=100_000)):
         df = batch.to_pandas()
-        if i == 0:
-            df.head(0).to_sql(name=table_name, con=engine, if_exists="replace", index=False)
         df.to_sql(name=table_name, con=engine, if_exists="append", index=False)
         total_filas += len(df)
         logger.info(f"Lote {i + 1} insertado ({total_filas:,} filas acumuladas)")
 
-    logger.info(f"Carga completa en {table_name}: {total_filas:,} filas")
+    logger.info(f"Carga incremental completa para {anio}-{mes:02d}: {total_filas:,} filas")
 
 
 @task(name="Ejecutar transformaciones y tests en dbt")
@@ -94,7 +109,7 @@ def flujo_ingesta_taxis(anio: int = 2021, mes: int = 1):
     )
 
     parquet_file = leer_parquet(ruta_parquet)
-    cargar_a_postgres(parquet_file, "yellow_taxi_data", db_url)
+    cargar_a_postgres(parquet_file, "yellow_taxi_data", db_url, anio, mes)
     ejecutar_dbt()
 
 
