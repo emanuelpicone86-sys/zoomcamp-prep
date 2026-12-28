@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dm_resumen_diario
-    description: "Resumen diario de viajes, distancia promedio e ingresos totales por borough de origen."
+    description: "Resumen diario de viajes, distancia promedio, ingresos totales, ticket promedio y propina promedio por borough de origen."
     columns:
       - name: fecha
         description: "Fecha del viaje"
@@ -14,5 +14,13 @@ models:
           - not_null
       - name: total_viajes
         description: "Cantidad total de viajes en esa fecha y borough"
+        tests:
+          - not_null
+      - name: ticket_promedio
+        description: "Monto total promedio por viaje en esa fecha y borough"
+        tests:
+          - not_null
+      - name: propina_promedio
+        description: "Propina promedio por viaje en esa fecha y borough"
         tests:
           - not_null
