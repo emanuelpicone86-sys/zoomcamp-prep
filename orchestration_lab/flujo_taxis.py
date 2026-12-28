@@ -113,6 +113,12 @@ def flujo_ingesta_taxis(anio: int = 2021, mes: int = 1):
     ejecutar_dbt()
 
 
+@flow(name="Backfill Taxis NY (múltiples meses)")
+def flujo_backfill_taxis(anio: int = 2021, meses: list[int] = [1, 2]):
+    for mes in meses:
+        flujo_ingesta_taxis(anio=anio, mes=mes)
+
+
 if __name__ == "__main__":
     flujo_ingesta_taxis.serve(
         name="pipeline-taxis-diario",
