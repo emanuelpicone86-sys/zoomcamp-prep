@@ -13,3 +13,4 @@ postgres_docker/ny_taxi_postgres_data/
 dbt_lab/logs/
 postgres_docker/*.parquet
 terraform_lab/*.tfstate.backup
+__pycache__/
