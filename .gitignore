@@ -1,16 +1,37 @@
+# Python & Entorno virtual
 .venv/
-postgres_docker/ny_taxi_postgres_data/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
 
+# Datos y archivos pesados
 *.csv
 *.csv.gz
+*.parquet
+
+# Secretos y claves
 .env
+*.pem
+*.key
+
+# Terraform
 **/.terraform/*
 *.tfstate
-*.tfstate.**.parquet
+*.tfstate.*
+*.tfvars
 
-# Local IDE, logs, data & Terraform backups
-.vscode/
+# Ansible
+*.retry
+
+# dbt
 dbt_lab/logs/
-postgres_docker/*.parquet
-terraform_lab/*.tfstate.backup
-__pycache__/
+dbt_lab/**/target/
+dbt_lab/**/dbt_packages/
+dbt_lab/**/logs/
+
+# Docker / Postgres local
+postgres_docker/my_taxi_postgres_data/
+
+# IDE & Sistema
+.vscode/
+.DS_Store
